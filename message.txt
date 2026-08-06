@@ -1,0 +1,162 @@
+!pip install qiskit qiskit-aer
+
+from qiskit import QuantumCircuit
+from qiskit_aer import AerSimulator
+
+simulator = AerSimulator()
+
+quantum_key = ""
+
+for i in range(256):
+
+    qc = QuantumCircuit(1, 1)
+
+    qc.h(0)
+
+    qc.measure(0, 0)
+
+    job = simulator.run(qc, shots=1)
+
+    result = job.result()
+
+    bit = list(result.get_counts().keys())[0]
+
+    quantum_key += bit
+
+print("Quantum Key:")
+print(quantum_key)
+password = input("Create Password: ")
+
+with open("password.txt", "w") as file:
+    file.write(password)
+
+print("Password Saved Successfully!")
+
+
+# Convert 256-bit quantum key into 32 bytes
+
+quantum_bytes = bytearray()
+
+for i in range(0, 256, 8):
+
+    byte = quantum_key[i:i+8]
+
+    quantum_bytes.append(int(byte, 2))
+
+print("Quantum Bytes:")
+
+print(quantum_bytes)
+
+print("Length:", len(quantum_bytes))
+
+
+
+rotation = int(quantum_key[:3], 2)
+
+if rotation == 0:
+    rotation = 1
+
+print("Rotation Value:", rotation)
+
+
+def rotate_left(byte, rotation):
+
+    return ((byte << rotation) | (byte >> (8 - rotation))) & 0xFF
+
+
+def rotate_right(byte, rotation):
+
+    return ((byte >> rotation) | (byte << (8 - rotation))) & 0xFF
+
+
+from google.colab import files
+
+uploaded = files.upload()
+
+file_name = list(uploaded.keys())[0]
+
+print("Selected File:", file_name)
+
+
+with open(file_name, "rb") as file:
+
+    file_data = file.read()
+
+print("File Size:", len(file_data), "bytes")
+
+
+encrypted_data = bytearray()
+
+for i in range(len(file_data)):
+
+    # Layer 1 - XOR
+    xor_byte = file_data[i] ^ quantum_bytes[i % len(quantum_bytes)]
+
+    # Layer 2 - Bit Rotation
+    rotated_byte = rotate_left(xor_byte, rotation)
+
+    encrypted_data.append(rotated_byte)
+
+print("Encryption Successful!")
+
+encrypted_file = "encrypted_" + file_name
+
+with open(encrypted_file, "wb") as file:
+    file.write(encrypted_data)
+
+print("✅ Encrypted file saved:", encrypted_file)
+
+
+with open(encrypted_file, "rb") as file:
+
+    encrypted_data = file.read()
+
+print("Encrypted File Loaded Successfully!")
+
+entered_password = input("Enter Password: ")
+
+with open("password.txt", "r") as file:
+    saved_password = file.read()
+
+if entered_password != saved_password:
+
+    print("Wrong Password!")
+
+else:
+
+    print("Password Correct!")
+
+    decrypted_data = bytearray()
+
+    for i in range(len(encrypted_data)):
+
+        rotated_byte = rotate_right(
+            encrypted_data[i],
+            rotation
+        )
+
+        original_byte = rotated_byte ^ quantum_bytes[i % len(quantum_bytes)]
+
+        decrypted_data.append(original_byte)
+
+    print("Decryption Successful!")
+
+    decrypted_file = "decrypted_" + file_name
+
+    with open(decrypted_file, "wb") as file:
+              file.write(decrypted_data)
+
+    print("✅ Decrypted file saved:", decrypted_file)
+
+
+# ==========================
+# Download Both Files
+# ==========================
+
+    from google.colab import files
+
+    print("Downloading Encrypted File...")
+    files.download(encrypted_file)
+
+    print("Downloading Decrypted File...")
+    files.download(decrypted_file)
